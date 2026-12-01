@@ -15,7 +15,7 @@
 
 - Add a persistent/on-disk FX cache with retry/backoff and an offline fixture mode.
 - Make broker schemas configurable instead of fixed files/columns.
-- Add a golden-file end-to-end test against the provided fixture (current CLI test isolates FX).
+- Add property-based tests for messy number/date formats and more broker aliases.
 - Decide explicitly whether short positions or partial fill corrections need support; current spec leaves unmatched sells out of P&L.
 - Add CI (pytest + ruff) and a `--strict` mode that exits non-zero when anomalies exist.
 

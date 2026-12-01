@@ -69,3 +69,23 @@ def test_run_end_to_end_with_injected_fx(tmp_path: Path, monkeypatch):
     assert by_ticker["AAPL"]["open_quantity"] == "1"
     assert by_ticker["SAP"]["realized_pnl_usd"] == "-2.20"
     assert by_ticker["SAP"]["open_quantity"] == "1"
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_committed_outputs_match_pipeline_with_fixture(tmp_path: Path, monkeypatch):
+    payload = json.loads(
+        (ROOT / "tests" / "fixtures" / "fx_payload.json").read_text(encoding="utf-8")
+    )
+    rates = FxRates.from_payload(payload, {"EUR", "PLN", "CHF", "GBP"})
+    monkeypatch.setattr(FxRates, "fetch", classmethod(lambda cls, *args, **kwargs: rates))
+
+    kept, anomalies = run(ROOT / "data", tmp_path)
+
+    assert kept == 159
+    assert anomalies == 14
+    for name in ("ledger.csv", "pnl.csv", "anomalies.csv"):
+        assert (tmp_path / name).read_text(encoding="utf-8") == (
+            ROOT / "output" / name
+        ).read_text(encoding="utf-8")

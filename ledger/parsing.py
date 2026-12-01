@@ -99,7 +99,7 @@ def parse_iso_utc(value: str) -> datetime:
     parsed = datetime.fromisoformat(text)
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(timezone.utc).replace(microsecond=0)
 
 
 def build_trade(

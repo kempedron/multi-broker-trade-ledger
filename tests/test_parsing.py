@@ -9,6 +9,7 @@ from ledger.parsing import (
     parse_broker_b,
     parse_broker_c,
     parse_eu_date,
+    parse_iso_utc,
     parse_number,
     parse_us_date,
 )
@@ -165,3 +166,10 @@ def test_broker_c_converts_timestamp_offset_to_utc(tmp_path: Path):
 
     assert anomalies == []
     assert trades[0].executed_at.isoformat() == "2026-05-04T22:40:00+00:00"
+
+
+def test_iso_timestamp_is_normalized_to_whole_utc_seconds():
+    assert (
+        parse_iso_utc("2026-04-01T12:00:00.987Z").isoformat()
+        == "2026-04-01T12:00:00+00:00"
+    )
