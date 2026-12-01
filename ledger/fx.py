@@ -20,6 +20,9 @@ class FxUnavailable(RuntimeError):
 class FxRates:
     def __init__(self, usd_per_unit: dict[str, dict[date, Decimal]] | None = None):
         self._rates = usd_per_unit or {}
+        self._dates = {
+            currency: sorted(series) for currency, series in self._rates.items()
+        }
 
     @classmethod
     def empty(cls) -> "FxRates":
@@ -76,7 +79,7 @@ class FxRates:
         if not series:
             raise FxUnavailable(f"no {currency} rates available")
 
-        dates = sorted(series)
+        dates = self._dates[currency]
         index = bisect.bisect_right(dates, target) - 1
         if index < 0:
             raise FxUnavailable(

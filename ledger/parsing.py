@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -17,13 +17,18 @@ class TradeValidationError(ValueError):
         self.reason = reason
 
 
-def read_text_lines(path: Path) -> list[str]:
+def read_text(path: Path) -> str:
     data = path.read_bytes()
-    try:
-        text = data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = data.decode("cp1252")
-    return text.splitlines()
+    for encoding in ("utf-8-sig", "cp1252", "latin-1"):
+        try:
+            return data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    raise UnicodeError(f"cannot decode {path}")
+
+
+def read_text_lines(path: Path) -> list[str]:
+    return read_text(path).splitlines()
 
 
 def normalize_ticker(value: object) -> str:
@@ -43,7 +48,7 @@ def normalize_side(value: object) -> str | None:
     return None
 
 
-def parse_number(value: object, decimal_comma: bool = False) -> Decimal:
+def parse_number(value: object, decimal_comma: bool | None = None) -> Decimal:
     if value is None:
         raise ValueError("missing number")
     if isinstance(value, bool):
@@ -56,16 +61,17 @@ def parse_number(value: object, decimal_comma: bool = False) -> Decimal:
     if not text:
         raise ValueError("empty number")
 
-    if decimal_comma:
+    if decimal_comma is True:
         text = text.replace(".", "").replace(",", ".")
-    else:
-        if "," in text and "." in text:
-            if text.rfind(",") > text.rfind("."):
-                text = text.replace(".", "").replace(",", ".")
-            else:
-                text = text.replace(",", "")
-        elif "," in text:
-            text = text.replace(",", ".")
+    elif decimal_comma is False:
+        text = text.replace(",", "")
+    elif "," in text and "." in text:
+        if text.rfind(",") > text.rfind("."):
+            text = text.replace(".", "").replace(",", ".")
+        else:
+            text = text.replace(",", "")
+    elif "," in text:
+        text = text.replace(",", ".")
 
     try:
         number = Decimal(text)
@@ -263,7 +269,7 @@ def parse_broker_c(path: Path) -> tuple[list[RawTrade], list[Anomaly]]:
     trades: list[RawTrade] = []
     anomalies: list[Anomaly] = []
     source_file = path.name
-    document = json.loads(path.read_text(encoding="utf-8-sig"))
+    document = json.loads(read_text(path))
 
     fill_number = 0
     for order in document.get("orders", []):

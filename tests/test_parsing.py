@@ -17,8 +17,14 @@ from ledger.parsing import (
 def test_parse_number_decimal_comma_and_spaces():
     assert parse_number("1 179,46", decimal_comma=True) == Decimal("1179.46")
     assert parse_number("82,80", decimal_comma=True) == Decimal("82.80")
-    assert parse_number("1,234.56") == Decimal("1234.56")
     assert parse_number("1.234,56") == Decimal("1234.56")
+    assert parse_number("1,234.56") == Decimal("1234.56")
+
+
+def test_parse_number_uses_broker_specific_thousands_separator():
+    assert parse_number("1,234", decimal_comma=False) == Decimal("1234")
+    assert parse_number("1.234", decimal_comma=True) == Decimal("1234")
+    assert parse_number("1 234", decimal_comma=False) == Decimal("1234")
 
 
 def test_normalization():
@@ -128,3 +134,34 @@ def test_broker_c_fill_numbering_and_bad_side(tmp_path: Path):
         (2, "unparseable_number"),
         (3, "bad_side"),
     ]
+
+
+def test_broker_c_converts_timestamp_offset_to_utc(tmp_path: Path):
+    path = tmp_path / "broker_c.json"
+    path.write_text(
+        json.dumps(
+            {
+                "orders": [
+                    {
+                        "symbol": "ADS",
+                        "side": "B",
+                        "currency": "EUR",
+                        "fills": [
+                            {
+                                "executed_at": "2026-05-05T00:40:00+02:00",
+                                "quantity": "52",
+                                "price": 194.52,
+                                "fee": 4.05,
+                            }
+                        ],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    trades, anomalies = parse_broker_c(path)
+
+    assert anomalies == []
+    assert trades[0].executed_at.isoformat() == "2026-05-04T22:40:00+00:00"
